@@ -1,0 +1,40 @@
+{
+  "name": "quiz-factory",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "postinstall": "prisma skills sync || exit 0",
+    "contract:emit": "prisma contract emit",
+    "add-images": "tsx scripts/add-images-to-quiz.ts",
+    "clean-urls": "tsx scripts/clean-placeholder-urls.ts",
+    "fetch-images": "tsx scripts/fetch-unsplash-images.ts",
+    "init:images": "tsx scripts/init-image-guess.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.0.1",
+    "@types/pg": "^8.23.1",
+    "dotenv": "^18.0.10",
+    "lucide-react": "^1.94.0",
+    "next": "16.5.3",
+    "pg": "^8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "temporal-polyfill": "^1.0.9"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "prisma": "^6.0.1",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.19.2",
+    "typescript": "^5"
+  }
+}
