@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Check, X, ChevronRight, Trophy, Home } from 'lucide-react';
+import { Check, X, ChevronRight, Trophy, Home, GripVertical } from 'lucide-react';
 import Link from 'next/link';
 
 interface Answer {
@@ -34,6 +34,8 @@ function PlayPageContent() {
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
+  const [rankedAnswers, setRankedAnswers] = useState<Answer[]>([]);
+  const [draggedItem, setDraggedItem] = useState<number | null>(null);
   const [userAnswers, setUserAnswers] = useState<Array<{ questionId: string; answerId: string; isCorrect: boolean; timeSpent: number }>>([]);
   const [showResult, setShowResult] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -45,6 +47,16 @@ function PlayPageContent() {
       fetchQuiz();
     }
   }, [quizId]);
+
+  // Initialize ranked answers when question changes
+  useEffect(() => {
+    if (quiz && quiz.mechanic === 'ranking') {
+      const currentQuestion = quiz.questions[currentQuestionIndex];
+      // Shuffle answers for ranking questions
+      const shuffled = [...currentQuestion.answers].sort(() => Math.random() - 0.5);
+      setRankedAnswers(shuffled);
+    }
+  }, [quiz, currentQuestionIndex]);
 
   const fetchQuiz = async () => {
     setLoading(true);
@@ -66,10 +78,69 @@ function PlayPageContent() {
     setSelectedAnswer(answerId);
   };
 
+  // Drag and drop handlers for ranking questions
+  const handleDragStart = (index: number) => {
+    setDraggedItem(index);
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedItem === null || draggedItem === index) return;
+
+    const newAnswers = [...rankedAnswers];
+    const draggedAnswer = newAnswers[draggedItem];
+    newAnswers.splice(draggedItem, 1);
+    newAnswers.splice(index, 0, draggedAnswer);
+
+    setRankedAnswers(newAnswers);
+    setDraggedItem(index);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedItem(null);
+  };
+
   const handleNext = () => {
-    if (!quiz || !selectedAnswer) return;
+    if (!quiz) return;
 
     const currentQuestion = quiz.questions[currentQuestionIndex];
+
+    // For ranking questions
+    if (quiz.mechanic === 'ranking') {
+      if (rankedAnswers.length === 0) return;
+
+      // Check if order is correct
+      const correctOrder = currentQuestion.answers
+        .sort((a, b) => a.order - b.order)
+        .map(a => a.id);
+      const userOrder = rankedAnswers.map(a => a.id);
+      const isCorrect = JSON.stringify(correctOrder) === JSON.stringify(userOrder);
+
+      const timeSpent = Date.now() - questionStartTime;
+
+      const newAnswer = {
+        questionId: currentQuestion.id,
+        answerId: rankedAnswers[0].id, // Store first answer as reference
+        isCorrect,
+        timeSpent
+      };
+
+      setUserAnswers([...userAnswers, newAnswer]);
+
+      // Move to next question or complete
+      if (currentQuestionIndex < quiz.questions.length - 1) {
+        setCurrentQuestionIndex(currentQuestionIndex + 1);
+        setRankedAnswers([]);
+        setQuestionStartTime(Date.now());
+      } else {
+        completeQuiz([...userAnswers, newAnswer]);
+      }
+      return;
+    }
+
+    // For other question types
+    if (!selectedAnswer) return;
+
     const selectedAnswerObj = currentQuestion.answers.find(a => a.id === selectedAnswer);
     const timeSpent = Date.now() - questionStartTime;
 
@@ -125,6 +196,7 @@ function PlayPageContent() {
   const restartQuiz = () => {
     setCurrentQuestionIndex(0);
     setSelectedAnswer(null);
+    setRankedAnswers([]);
     setUserAnswers([]);
     setShowResult(false);
     setQuestionStartTime(Date.now());
@@ -287,56 +359,86 @@ function PlayPageContent() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-            {currentQuestion.answers.map((answer, index) => (
-              <button
-                key={answer.id}
-                onClick={() => handleAnswerSelect(answer.id)}
-                className={`p-4 rounded-lg border-2 transition ${
-                  selectedAnswer === answer.id
-                    ? 'border-indigo-600 bg-indigo-50'
-                    : 'border-gray-200 hover:border-indigo-300 bg-white'
-                }`}
-              >
-                {answer.imageUrl ? (
-                  <div className="space-y-3">
-                    <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-100">
-                      <img
-                        src={answer.imageUrl}
-                        alt={answer.text}
-                        className="w-full h-full object-cover"
-                      />
-                      <div className={`absolute top-2 left-2 w-8 h-8 rounded-full border-2 flex items-center justify-center font-semibold ${
+          {/* Ranking questions - drag and drop */}
+          {quiz.mechanic === 'ranking' ? (
+            <div className="space-y-3 mb-8">
+              <p className="text-sm text-gray-600 mb-4">
+                Перетащите варианты в правильном порядке
+              </p>
+              {rankedAnswers.map((answer, index) => (
+                <div
+                  key={answer.id}
+                  draggable
+                  onDragStart={() => handleDragStart(index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  className={`flex items-center gap-3 p-4 bg-white border-2 rounded-lg cursor-move transition ${
+                    draggedItem === index
+                      ? 'border-indigo-600 shadow-lg opacity-50'
+                      : 'border-gray-200 hover:border-indigo-300'
+                  }`}
+                >
+                  <GripVertical className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-semibold flex-shrink-0">
+                    {index + 1}
+                  </div>
+                  <span className="text-gray-900 flex-1">{answer.text}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            /* Regular questions - buttons */
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+              {currentQuestion.answers.map((answer, index) => (
+                <button
+                  key={answer.id}
+                  onClick={() => handleAnswerSelect(answer.id)}
+                  className={`p-4 rounded-lg border-2 transition ${
+                    selectedAnswer === answer.id
+                      ? 'border-indigo-600 bg-indigo-50'
+                      : 'border-gray-200 hover:border-indigo-300 bg-white'
+                  }`}
+                >
+                  {answer.imageUrl ? (
+                    <div className="space-y-3">
+                      <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-100">
+                        <img
+                          src={answer.imageUrl}
+                          alt={answer.text}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className={`absolute top-2 left-2 w-8 h-8 rounded-full border-2 flex items-center justify-center font-semibold ${
+                          selectedAnswer === answer.id
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : 'border-gray-300 bg-white text-gray-600'
+                        }`}>
+                          {String.fromCharCode(65 + index)}
+                        </div>
+                      </div>
+                      <span className="text-sm text-gray-900 font-medium block text-center">
+                        {answer.text}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-3">
+                      <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center font-semibold ${
                         selectedAnswer === answer.id
                           ? 'border-indigo-600 bg-indigo-600 text-white'
-                          : 'border-gray-300 bg-white text-gray-600'
+                          : 'border-gray-300 text-gray-600'
                       }`}>
                         {String.fromCharCode(65 + index)}
                       </div>
+                      <span className="text-gray-900">{answer.text}</span>
                     </div>
-                    <span className="text-sm text-gray-900 font-medium block text-center">
-                      {answer.text}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center font-semibold ${
-                      selectedAnswer === answer.id
-                        ? 'border-indigo-600 bg-indigo-600 text-white'
-                        : 'border-gray-300 text-gray-600'
-                    }`}>
-                      {String.fromCharCode(65 + index)}
-                    </div>
-                    <span className="text-gray-900">{answer.text}</span>
-                  </div>
-                )}
-              </button>
-            ))}
-          </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
 
           <button
             onClick={handleNext}
-            disabled={!selectedAnswer}
+            disabled={quiz.mechanic === 'ranking' ? rankedAnswers.length === 0 : !selectedAnswer}
             className="w-full px-6 py-4 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition font-medium flex items-center justify-center gap-2"
           >
             {currentQuestionIndex < quiz.questions.length - 1 ? (
