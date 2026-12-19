@@ -10,6 +10,7 @@ interface Answer {
   text: string;
   isCorrect: boolean;
   imageUrl: string | null;
+  order: number;
 }
 
 interface Question {

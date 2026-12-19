@@ -15,6 +15,7 @@ npm run init:images
 ```
 
 Этот скрипт:
+
 - ✅ Найдёт все квизы с механикой `image_guess`
 - ✅ Проверит наличие изображений у всех вариантов ответов
 - ✅ Автоматически загрузит недостающие изображения из Unsplash
@@ -70,7 +71,7 @@ const prisma = new PrismaClient();
     where: { mechanic: 'image_guess' },
     include: { questions: { include: { answers: true } } }
   });
-  
+
   for (const quiz of quizzes) {
     const total = quiz.questions.reduce((sum, q) => sum + q.answers.length, 0);
     const withImages = quiz.questions.reduce(
@@ -78,7 +79,7 @@ const prisma = new PrismaClient();
     );
     console.log(\`\${quiz.title}: \${withImages}/\${total} images\`);
   }
-  
+
   await prisma.\$disconnect();
 })();
 "
@@ -109,17 +110,5 @@ UNSPLASH_ACCESS_KEY=your_unsplash_access_key_here
 ```bash
 cp .env.example .env
 # Отредактируйте .env и добавьте ваш ключ
+
 ```
-
-### Ошибка "Failed to fetch Unsplash photos"
-
-1. Проверьте интернет-соединение
-2. Проверьте валидность ключа Unsplash
-3. Проверьте квоту запросов (50/час на бесплатном плане)
-
-### Некоторые изображения не загрузились
-
-Это нормально. Если Unsplash не нашёл подходящее изображение для запроса, ответ остаётся без изображения. Можно:
-1. Добавить изображение вручную через редактор
-2. Изменить текст ответа на более описательный
-3. Перезапустить скрипт — он пропустит уже загруженные изображения

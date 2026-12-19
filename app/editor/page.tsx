@@ -97,20 +97,42 @@ function EditorPageContent() {
   const saveQuestion = async (questionId: string) => {
     if (!editedQuestionText.trim()) return;
 
+    // Optimistic update - update UI immediately
+    setQuizzes(prev => prev.map(quiz => ({
+      ...quiz,
+      questions: quiz.questions.map(q =>
+        q.id === questionId ? { ...q, text: editedQuestionText.trim() } : q
+      )
+    })));
+
+    if (selectedQuiz) {
+      setSelectedQuiz(prev => prev ? {
+        ...prev,
+        questions: prev.questions.map(q =>
+          q.id === questionId ? { ...q, text: editedQuestionText.trim() } : q
+        )
+      } : null);
+    }
+
+    setEditingQuestion(null);
+    setEditedQuestionText('');
+
     setSaving(true);
     try {
       const response = await fetch(`/api/questions/${questionId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: editedQuestionText }),
+        body: JSON.stringify({ text: editedQuestionText.trim() }),
       });
       const data = await response.json();
-      if (data.success) {
+      if (!data.success) {
+        // Rollback on error
         await fetchQuizzes();
-        setEditingQuestion(null);
-        setEditedQuestionText('');
+        alert('Не удалось сохранить изменения');
       }
     } catch (error) {
+      // Rollback on error
+      await fetchQuizzes();
       console.error('Failed to update question:', error);
       alert('Не удалось сохранить изменения');
     } finally {
@@ -121,20 +143,48 @@ function EditorPageContent() {
   const saveAnswer = async (answerId: string) => {
     if (!editedAnswerText.trim()) return;
 
+    // Optimistic update - update UI immediately
+    setQuizzes(prev => prev.map(quiz => ({
+      ...quiz,
+      questions: quiz.questions.map(q => ({
+        ...q,
+        answers: q.answers.map(a =>
+          a.id === answerId ? { ...a, text: editedAnswerText.trim() } : a
+        )
+      }))
+    })));
+
+    if (selectedQuiz) {
+      setSelectedQuiz(prev => prev ? {
+        ...prev,
+        questions: prev.questions.map(q => ({
+          ...q,
+          answers: q.answers.map(a =>
+            a.id === answerId ? { ...a, text: editedAnswerText.trim() } : a
+          )
+        }))
+      } : null);
+    }
+
+    setEditingAnswer(null);
+    setEditedAnswerText('');
+
     setSaving(true);
     try {
       const response = await fetch(`/api/answers/${answerId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: editedAnswerText }),
+        body: JSON.stringify({ text: editedAnswerText.trim() }),
       });
       const data = await response.json();
-      if (data.success) {
+      if (!data.success) {
+        // Rollback on error
         await fetchQuizzes();
-        setEditingAnswer(null);
-        setEditedAnswerText('');
+        alert('Не удалось сохранить изменения');
       }
     } catch (error) {
+      // Rollback on error
+      await fetchQuizzes();
       console.error('Failed to update answer:', error);
       alert('Не удалось сохранить изменения');
     } finally {
@@ -143,18 +193,47 @@ function EditorPageContent() {
   };
 
   const toggleAnswerCorrectness = async (answerId: string, currentValue: boolean) => {
+    const newValue = !currentValue;
+
+    // Optimistic update - update UI immediately
+    setQuizzes(prev => prev.map(quiz => ({
+      ...quiz,
+      questions: quiz.questions.map(q => ({
+        ...q,
+        answers: q.answers.map(a =>
+          a.id === answerId ? { ...a, isCorrect: newValue } : a
+        )
+      }))
+    })));
+
+    if (selectedQuiz) {
+      setSelectedQuiz(prev => prev ? {
+        ...prev,
+        questions: prev.questions.map(q => ({
+          ...q,
+          answers: q.answers.map(a =>
+            a.id === answerId ? { ...a, isCorrect: newValue } : a
+          )
+        }))
+      } : null);
+    }
+
     setSaving(true);
     try {
       const response = await fetch(`/api/answers/${answerId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isCorrect: !currentValue }),
+        body: JSON.stringify({ isCorrect: newValue }),
       });
       const data = await response.json();
-      if (data.success) {
+      if (!data.success) {
+        // Rollback on error
         await fetchQuizzes();
+        alert('Не удалось изменить правильность ответа');
       }
     } catch (error) {
+      // Rollback on error
+      await fetchQuizzes();
       console.error('Failed to toggle answer:', error);
       alert('Не удалось изменить правильность ответа');
     } finally {
@@ -349,8 +428,17 @@ function EditorPageContent() {
                                   type="text"
                                   value={editedQuestionText}
                                   onChange={(e) => setEditedQuestionText(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      saveQuestion(question.id);
+                                    }
+                                    if (e.key === 'Escape') {
+                                      cancelEditing();
+                                    }
+                                  }}
                                   className="flex-1 px-3 py-2 text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                                   disabled={saving}
+                                  autoFocus
                                 />
                                 <button
                                   onClick={() => saveQuestion(question.id)}
@@ -425,8 +513,17 @@ function EditorPageContent() {
                                         type="text"
                                         value={editedAnswerText}
                                         onChange={(e) => setEditedAnswerText(e.target.value)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            saveAnswer(answer.id);
+                                          }
+                                          if (e.key === 'Escape') {
+                                            cancelEditing();
+                                          }
+                                        }}
                                         className="flex-1 px-2 py-1 text-sm text-gray-900 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                                         disabled={saving}
+                                        autoFocus
                                       />
                                       <button
                                         onClick={() => saveAnswer(answer.id)}

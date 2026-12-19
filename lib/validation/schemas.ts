@@ -2,16 +2,20 @@ import { z } from 'zod';
 
 // Answer validation
 export const answerUpdateSchema = z.object({
-  text: z.string().min(1, 'Answer text cannot be empty').max(500),
-  isCorrect: z.boolean(),
+  text: z.string().min(1, 'Answer text cannot be empty').max(500).optional(),
+  isCorrect: z.boolean().optional(),
   imageUrl: z.string().url().nullable().optional(),
+}).refine(data => Object.keys(data).length > 0, {
+  message: 'At least one field must be provided'
 });
 
 // Question validation
 export const questionUpdateSchema = z.object({
-  text: z.string().min(1, 'Question text cannot be empty').max(1000),
-  difficulty: z.number().int().min(1).max(5),
+  text: z.string().min(1, 'Question text cannot be empty').max(1000).optional(),
+  difficulty: z.number().int().min(1).max(5).optional(),
   imageUrl: z.string().url().nullable().optional(),
+}).refine(data => Object.keys(data).length > 0, {
+  message: 'At least one field must be provided'
 });
 
 // User answer validation

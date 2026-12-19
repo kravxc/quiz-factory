@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { Sparkles, RefreshCw, ChevronRight, Edit, Play, Star, RotateCcw, Trophy } from 'lucide-react';
 import Link from 'next/link';
 
@@ -30,6 +31,7 @@ interface Quiz {
 }
 
 export default function Home() {
+  const router = useRouter();
   const [topics, setTopics] = useState<Topic[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(false);
@@ -83,7 +85,8 @@ export default function Home() {
       const data = await response.json();
       if (data.success) {
         await loadQuizzes();
-        window.location.href = '/editor';
+        // Use Next.js router instead of window.location to avoid page reload
+        router.push('/editor');
       } else {
         setError(data.error || 'Ошибка генерации квизов');
       }
@@ -208,7 +211,7 @@ export default function Home() {
                 className="text-indigo-600 hover:text-indigo-800 text-sm font-medium flex items-center gap-1"
               >
                 <Edit className="w-4 h-4" />
-                Редактор
+                Все квизы
               </Link>
             </div>
 
@@ -304,7 +307,7 @@ export default function Home() {
                           )}
                         </Link>
                         <Link
-                          href={`/editor?quizId=${quiz.id}`}
+                          href={`/edit?quizId=${quiz.id}`}
                           className="px-3 py-2 bg-gray-200 text-gray-700 text-sm rounded hover:bg-gray-300 flex items-center gap-1"
                         >
                           <Edit className="w-3 h-3" />

@@ -15,35 +15,55 @@ async function addImagesToImageGuessQuiz(quizId: string) {
     }
   });
 
-  if (!quiz) return;
+  if (!quiz || quiz.mechanic !== 'image_guess') return;
+
+  logger.info(`Adding images to quiz: ${quiz.title} (${quiz.questions.length} questions)`);
+
+  let totalImagesAdded = 0;
+  let totalImagesFailed = 0;
 
   for (const question of quiz.questions) {
-    for (const answer of question.answers) {
-      if (answer.imageUrl) continue;
+    // For image_guess, add image to the QUESTION itself, not answers
+    if (question.imageUrl) {
+      logger.info(`Image already exists for question: ${question.text}`);
+      continue;
+    }
 
-      try {
-        const photos = await searchUnsplashPhotos(answer.text, 1);
+    // Find the correct answer to use as search query
+    const correctAnswer = question.answers.find(a => a.isCorrect);
+    const searchQuery = correctAnswer?.text || question.text;
 
-        if (photos.length === 0) {
-          logger.warn(`No image found for: "${answer.text}"`);
-          continue;
-        }
+    try {
+      logger.info(`Searching image for question using: "${searchQuery}"`);
+      const photos = await searchUnsplashPhotos(searchQuery, 1);
 
-        const filename = `q_${quiz.id.substring(0, 8)}_qst${question.order + 1}_ans${answer.order + 1}.jpg`;
-        const imageUrl = await downloadUnsplashPhoto(photos[0].urls.regular, filename);
-
-        await prisma.answer.update({
-          where: { id: answer.id },
-          data: { imageUrl }
-        });
-
-        logger.info(`Image added: ${imageUrl}`);
-        await new Promise(resolve => setTimeout(resolve, 1000));
-      } catch (error) {
-        logger.error(`Failed to add image for answer: ${answer.text}`, { error });
+      if (photos.length === 0) {
+        logger.warn(`No image found for: "${searchQuery}"`);
+        totalImagesFailed++;
+        continue;
       }
+
+      const filename = `quiz_${quiz.id.substring(0, 8)}_q${question.order + 1}.jpg`;
+      const imageUrl = await downloadUnsplashPhoto(photos[0].urls.small, filename);
+
+      await prisma.question.update({
+        where: { id: question.id },
+        data: { imageUrl }
+      });
+
+      logger.info(`✓ Image added for question "${question.text}": ${imageUrl}`);
+      totalImagesAdded++;
+
+      // Rate limiting: 1 request per second
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    } catch (error) {
+      logger.error(`Failed to add image for question: ${question.text}`, { error });
+      totalImagesFailed++;
     }
   }
+
+  logger.info(`Image summary for quiz ${quiz.id}: ${totalImagesAdded} added, ${totalImagesFailed} failed`);
+  return { added: totalImagesAdded, failed: totalImagesFailed };
 }
 
 export async function POST(request: Request) {

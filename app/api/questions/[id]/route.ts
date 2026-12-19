@@ -14,13 +14,26 @@ export async function PATCH(
     // Validate input
     const validatedData = questionUpdateSchema.parse(body);
 
+    // Build update data with only provided fields
+    const updateData: {
+      text?: string;
+      imageUrl?: string | null;
+      difficulty?: number;
+    } = {};
+
+    if (validatedData.text !== undefined) {
+      updateData.text = validatedData.text;
+    }
+    if (validatedData.imageUrl !== undefined) {
+      updateData.imageUrl = validatedData.imageUrl;
+    }
+    if (validatedData.difficulty !== undefined) {
+      updateData.difficulty = validatedData.difficulty;
+    }
+
     const updatedQuestion = await prisma.question.update({
       where: { id },
-      data: {
-        text: validatedData.text,
-        imageUrl: validatedData.imageUrl,
-        difficulty: validatedData.difficulty,
-      },
+      data: updateData,
       include: {
         answers: true,
         source: {
